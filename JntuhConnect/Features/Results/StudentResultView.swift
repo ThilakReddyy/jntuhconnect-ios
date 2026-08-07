@@ -59,7 +59,7 @@ struct StudentResultView: View {
         }
         .task(id: rollNumber.rawValue) {
             await academicStore.load(rollNumber: rollNumber)
-            if availableDetails == nil {
+            if shouldTryIdentityFallback {
                 // All Results carries the same identity payload. Use it as a
                 // fallback so an Academic endpoint failure never hides the shell.
                 await loadSectionIfNeeded(.allResults)
@@ -88,6 +88,12 @@ struct StudentResultView: View {
         return false
     }
 
+    private var shouldTryIdentityFallback: Bool {
+        guard availableDetails == nil else { return false }
+        if case .loaded = academicStore.state { return true }
+        return false
+    }
+
     @ViewBuilder
     private var identityLoadingState: some View {
         if fallbackIsLoading {
@@ -111,13 +117,8 @@ struct StudentResultView: View {
                     symbol: "clock.arrow.circlepath",
                     actionTitle: "Check again"
                 ) { Task { await retryIdentity() } }
-            case .failed(let message):
-                ResultStatusView(
-                    title: "Couldn’t load student record",
-                    message: message,
-                    symbol: "wifi.exclamationmark",
-                    actionTitle: "Try again"
-                ) { Task { await retryIdentity() } }
+            case .failed(let failure):
+                AppRequestErrorView(failure, scrollable: true) { Task { await retryIdentity() } }
             case .loaded:
                 ResultStatusView(
                     title: "Student record unavailable",
@@ -132,7 +133,7 @@ struct StudentResultView: View {
     private func retryIdentity() async {
         loadedSections.remove(.allResults)
         await academicStore.load(rollNumber: rollNumber)
-        if availableDetails == nil { await loadSectionIfNeeded(.allResults) }
+        if shouldTryIdentityFallback { await loadSectionIfNeeded(.allResults) }
     }
 
     @ViewBuilder
@@ -281,13 +282,8 @@ struct StudentResultView: View {
                 actionTitle: "Check again"
             ) { Task { await academicStore.load(rollNumber: rollNumber) } }
             .frame(minHeight: 280)
-        case .failed(let message):
-            ResultStatusView(
-                title: "Couldn’t load academic result",
-                message: message,
-                symbol: "wifi.exclamationmark",
-                actionTitle: "Try again"
-            ) { Task { await academicStore.load(rollNumber: rollNumber) } }
+        case .failed(let failure):
+            AppRequestErrorView(failure) { Task { await academicStore.load(rollNumber: rollNumber) } }
             .frame(minHeight: 280)
         case .loaded:
             ContentUnavailableView(
@@ -324,14 +320,8 @@ struct StudentResultView: View {
         case .unavailable(let message):
             ContentUnavailableView("Not available", systemImage: "info.circle", description: Text(message))
                 .frame(minHeight: 280)
-        case .failed(let message):
-            ResultStatusView(
-                title: "Couldn’t load \(expected.title.lowercased())",
-                message: message,
-                symbol: "wifi.exclamationmark",
-                actionTitle: "Try again",
-                action: retry
-            )
+        case .failed(let failure):
+            AppRequestErrorView(failure, action: retry)
             .frame(minHeight: 280)
         case .loaded(let payload):
             switch payload {
@@ -375,7 +365,7 @@ struct StudentResultView: View {
             await store.load(request)
         } catch {
             loadedSections.remove(section)
-            store.fail((error as? LocalizedError)?.errorDescription ?? "Unable to prepare this request.")
+            store.fail(.from(error, fallback: "We couldn’t prepare this request. Please try again."))
         }
     }
 }

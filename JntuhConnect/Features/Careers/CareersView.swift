@@ -26,15 +26,10 @@ struct CareersView: View {
                 )
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
-            } else if let message = store.errorMessage, store.jobs.isEmpty {
-                ContentUnavailableView {
-                    Label("Jobs unavailable", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text(message)
-                } actions: {
-                    Button("Try again") { Task { await store.load() } }
-                }
+            } else if let failure = store.failure, store.jobs.isEmpty {
+                AppRequestErrorView(failure, compact: true) { Task { await store.load() } }
                 .listRowBackground(Color.clear)
+                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
             } else if store.jobs.isEmpty {
                 ContentUnavailableView {
                     Label("No opportunities found", systemImage: "briefcase")
@@ -47,6 +42,17 @@ struct CareersView: View {
                 }
                 .listRowBackground(Color.clear)
             } else {
+                if let failure = store.failure {
+                    Section {
+                        AppRequestErrorView(failure, actionTitle: "Refresh again", compact: true) {
+                            Task { await store.load() }
+                        }
+                    } header: {
+                        Text("Showing previously loaded opportunities")
+                    }
+                    .listRowBackground(Color.clear)
+                }
+
                 Section("\(store.jobs.count) opportunities loaded") {
                     ForEach(store.jobs) { job in
                         Button { selectedJob = job } label: {
@@ -61,12 +67,10 @@ struct CareersView: View {
 
                     if store.isLoadingMore {
                         paginationIndicator
-                    } else if let message = store.paginationErrorMessage {
-                        VStack(spacing: 8) {
-                            Text(message).font(.footnote).foregroundStyle(.secondary)
-                            Button("Try again") { Task { await store.loadNextPage() } }
+                    } else if let failure = store.paginationFailure {
+                        AppRequestErrorView(failure, compact: true) {
+                            Task { await store.loadNextPage() }
                         }
-                        .frame(maxWidth: .infinity)
                     } else if store.hasMore {
                         paginationIndicator
                             .id(store.jobs.count)
@@ -210,20 +214,30 @@ private struct JobDetailView: View {
 
                 Section {
                     if let url = job.applicationURL {
-                        Button { presentedURL = url } label: {
-                            Label("Apply on company site", systemImage: "arrow.up.right.square")
-                                .frame(maxWidth: .infinity)
-                        }
-                        .buttonStyle(.borderedProminent)
+                        VStack(spacing: 12) {
+                            Button { presentedURL = url } label: {
+                                Label("Apply on company site", systemImage: "arrow.up.right.square")
+                                    .frame(maxWidth: .infinity, minHeight: 24)
+                            }
+                            .buttonStyle(.borderedProminent)
 
-                        ShareLink(
-                            item: url,
-                            subject: Text("\(job.title) at \(job.displayCompany)"),
-                            message: Text("Early-career opportunity: \(job.title)")
-                        ) {
-                            Label("Share job", systemImage: "square.and.arrow.up")
+                            Rectangle()
+                                .fill(Color.appOutline.opacity(0.75))
                                 .frame(maxWidth: .infinity)
+                                .frame(height: 0.5)
+                                .accessibilityHidden(true)
+
+                            ShareLink(
+                                item: url,
+                                subject: Text("\(job.title) at \(job.displayCompany)"),
+                                message: Text("Early-career opportunity: \(job.title)")
+                            ) {
+                                Label("Share job", systemImage: "square.and.arrow.up")
+                                    .frame(maxWidth: .infinity, minHeight: 24)
+                            }
+                            .buttonStyle(.bordered)
                         }
+                        .padding(.vertical, 4)
                     } else {
                         Text("The application link is not currently available.")
                             .foregroundStyle(.secondary)

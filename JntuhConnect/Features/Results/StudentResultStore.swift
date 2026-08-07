@@ -6,7 +6,7 @@ enum ResultLoadState: Sendable {
     case loading
     case pending(String)
     case loaded(AcademicResultResponse)
-    case failed(String)
+    case failed(RequestFailure)
 }
 
 @MainActor
@@ -22,7 +22,7 @@ final class StudentResultStore {
 
     func load(rollNumber: RollNumber) async {
         guard rollNumber.isValid else {
-            state = .failed("Enter a valid 10-character hall ticket number.")
+            state = .failed(.message("Enter a valid 10-character hall ticket number.", title: "Invalid hall ticket number"))
             return
         }
         let id = UUID()
@@ -50,7 +50,7 @@ final class StudentResultStore {
             return
         } catch {
             guard requestID == id else { return }
-            state = .failed((error as? LocalizedError)?.errorDescription ?? "Something went wrong.")
+            state = .failed(.from(error, fallback: "We couldn’t load this student record. Please try again."))
         }
     }
 }

@@ -48,7 +48,7 @@ enum ResourceKind: String, Hashable, Sendable {
 final class ContentTreeStore {
     private(set) var root: ContentNode?
     private(set) var isLoading = false
-    private(set) var errorMessage: String?
+    private(set) var failure: RequestFailure?
     private let client: APIClient
     private var requestID: UUID?
 
@@ -60,7 +60,7 @@ final class ContentTreeStore {
         let id = UUID()
         requestID = id
         isLoading = true
-        errorMessage = nil
+        failure = nil
         do {
             let response = try await client.fetch(ContentNode.self, endpoint: kind.endpoint)
             guard requestID == id else { return }
@@ -71,7 +71,7 @@ final class ContentTreeStore {
         } catch {
             guard requestID == id else { return }
             root = nil
-            errorMessage = (error as? LocalizedError)?.errorDescription ?? "Unable to load this resource."
+            failure = .from(error, fallback: "We couldn’t load this resource. Please try again.")
             isLoading = false
         }
     }
@@ -94,18 +94,10 @@ struct ContentTreeView: View {
 
                 if store.isLoading {
                     ContentLoadingView()
-                } else if let message = store.errorMessage {
-                    ContentUnavailableView {
-                        Label("Couldn't load \(kind.shortTitle.lowercased())", systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text(message)
-                    } actions: {
-                        Button("Try again") { Task { await store.load(kind) } }
-                            .buttonStyle(.borderedProminent)
-                            .tint(.primary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 36)
+                } else if let failure = store.failure {
+                    AppRequestErrorView(failure) { Task { await store.load(kind) } }
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 36)
                 } else if let root = store.root {
                     ContentNodeLevel(kind: kind, title: "Browse", node: root, recentStore: recentStore)
                 } else {
@@ -414,7 +406,9 @@ struct HelpCenterView: View {
                     }
                     .buttonStyle(.borderedProminent)
                     .tint(.primary)
+                    .foregroundStyle(Color.appBackground)
                     .controlSize(.large)
+                    .accessibilityIdentifier("help.openSupportChannel")
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(18)

@@ -233,9 +233,7 @@ struct ProfileView: View {
             LabeledContent("Result updates", value: notificationManager.resultUpdatesStatusTitle)
             notificationExplanation
             notificationAction
-            if let message = notificationManager.lastErrorMessage {
-                Text(message).font(.footnote).foregroundStyle(.red)
-            }
+            notificationSyncStatus
         }
     }
 
@@ -246,9 +244,7 @@ struct ProfileView: View {
             notificationExplanation
             Divider()
             notificationAction
-            if let message = notificationManager.lastErrorMessage {
-                Text(message).font(.footnote).foregroundStyle(.red)
-            }
+            notificationSyncStatus
         }
     }
 
@@ -264,6 +260,31 @@ struct ProfileView: View {
     }
 
     @ViewBuilder
+    private var notificationSyncStatus: some View {
+        if notificationManager.isSyncing {
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Updating notification settings…")
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("profile.notifications.syncing")
+        } else if let failure = notificationManager.lastFailure {
+            VStack(alignment: .leading, spacing: 4) {
+                Label(failure.title, systemImage: failure.symbol)
+                    .font(.footnote.weight(.semibold))
+                Text(failure.message)
+                    .font(.footnote)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .foregroundStyle(.red)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("profile.notifications.failure")
+        }
+    }
+
+    @ViewBuilder
     private var notificationAction: some View {
         if notificationManager.resultUpdatesEnabled {
             if notificationManager.permissionStatus == .notRequested {
@@ -272,6 +293,7 @@ struct ProfileView: View {
                 } label: {
                     Label("Allow Notifications", systemImage: "bell.badge")
                 }
+                .disabled(notificationManager.isSyncing)
             }
 
             Button {
@@ -280,6 +302,7 @@ struct ProfileView: View {
                 Label("Turn Off Result Updates", systemImage: "bell.slash")
             }
             .accessibilityIdentifier("profile.notifications.disable")
+            .disabled(notificationManager.isSyncing)
 
             if notificationManager.permissionStatus == .denied {
                 Button {
@@ -301,6 +324,7 @@ struct ProfileView: View {
                 Label("Enable Result Updates", systemImage: "bell.badge")
             }
             .accessibilityIdentifier("profile.notifications.enable")
+            .disabled(notificationManager.isSyncing)
         }
     }
 

@@ -110,3 +110,135 @@ enum APIError: LocalizedError, Sendable {
         }
     }
 }
+
+enum RequestFailureKind: Sendable, Equatable {
+    case offline
+    case timedOut
+    case server
+    case rateLimited
+    case updateRequired
+    case request
+}
+
+struct RequestFailure: Sendable, Equatable {
+    let kind: RequestFailureKind
+    let title: String
+    let message: String
+    let symbol: String
+    let suggestions: [String]
+
+    init(
+        kind: RequestFailureKind,
+        title: String,
+        message: String,
+        symbol: String,
+        suggestions: [String] = []
+    ) {
+        self.kind = kind
+        self.title = title
+        self.message = message
+        self.symbol = symbol
+        self.suggestions = suggestions
+    }
+
+    static func from(_ error: Error, fallback: String = "We couldn’t complete the request. Please try again.") -> RequestFailure {
+        guard let apiError = error as? APIError else {
+            return RequestFailure(
+                kind: .request,
+                title: "Something went wrong",
+                message: fallback,
+                symbol: "exclamationmark.triangle"
+            )
+        }
+
+        switch apiError {
+        case .offline:
+            return RequestFailure(
+                kind: .offline,
+                title: "You’re offline",
+                message: "Turn on Wi-Fi or mobile data, then try again.",
+                symbol: "wifi.slash",
+                suggestions: [
+                    "Make sure Wi-Fi or mobile data is turned on.",
+                    "Turn Airplane Mode on and off if the connection is stuck.",
+                    "Move to an area with a stronger signal."
+                ]
+            )
+        case .timedOut:
+            return RequestFailure(
+                kind: .timedOut,
+                title: "Taking longer than expected",
+                message: "Check your connection and try again. The server may also be responding slowly.",
+                symbol: "clock.badge.exclamationmark",
+                suggestions: [
+                    "Check that your connection is stable.",
+                    "Wait a moment, then try the request again."
+                ]
+            )
+        case .invalidResponse:
+            return serverFailure
+        case .httpStatus(let status, let serverMessage):
+            if (500...599).contains(status) { return serverFailure }
+            return RequestFailure(
+                kind: .request,
+                title: "Request couldn’t be completed",
+                message: serverMessage ?? fallback,
+                symbol: "exclamationmark.triangle"
+            )
+        case .rateLimited(let retryAfter):
+            let message = retryAfter.map { "Please wait \(Int($0)) seconds, then try again." }
+                ?? "Please wait a moment, then try again."
+            return RequestFailure(
+                kind: .rateLimited,
+                title: "Too many requests",
+                message: message,
+                symbol: "hourglass"
+            )
+        case .decoding:
+            return RequestFailure(
+                kind: .updateRequired,
+                title: "App update may be required",
+                message: "The server returned a newer format. Check the App Store for an update, then try again.",
+                symbol: "arrow.down.app"
+            )
+        case .missingAPIConfiguration:
+            return RequestFailure(
+                kind: .request,
+                title: "Service setup issue",
+                message: "This version can’t connect to the service. Please update the app or contact support.",
+                symbol: "wrench.and.screwdriver"
+            )
+        case .invalidURL, .invalidRequest:
+            return RequestFailure(
+                kind: .request,
+                title: "Request couldn’t be completed",
+                message: fallback,
+                symbol: "exclamationmark.triangle"
+            )
+        case .pending(let message):
+            return RequestFailure(
+                kind: .request,
+                title: "Still processing",
+                message: message,
+                symbol: "clock.arrow.circlepath"
+            )
+        }
+    }
+
+    static func message(_ message: String, title: String = "Something went wrong") -> RequestFailure {
+        RequestFailure(kind: .request, title: title, message: message, symbol: "exclamationmark.triangle")
+    }
+
+    private static var serverFailure: RequestFailure {
+        RequestFailure(
+            kind: .server,
+            title: "Server unavailable",
+            message: "JNTUH Connect can’t reach the server right now. Please try again in a little while.",
+            symbol: "server.rack",
+            suggestions: [
+                "Wait a few minutes, then try again.",
+                "If it continues, use Report a Problem from Settings."
+            ]
+        )
+    }
+}

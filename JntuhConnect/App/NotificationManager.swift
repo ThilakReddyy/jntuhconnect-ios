@@ -55,7 +55,8 @@ final class NotificationManager {
 
     private(set) var permissionStatus: NotificationPermissionStatus = .notRequested
     private(set) var resultUpdatesEnabled: Bool
-    private(set) var lastErrorMessage: String?
+    private(set) var lastFailure: RequestFailure?
+    private(set) var isSyncing = false
     private(set) var pendingRoute: NotificationRoute?
 
     private let client: APIClient
@@ -131,7 +132,7 @@ final class NotificationManager {
             if deviceToken == nil {
                 UIApplication.shared.registerForRemoteNotifications()
             }
-            if inserted || lastErrorMessage != nil {
+            if inserted || lastFailure != nil {
                 await syncIfPossible()
             }
         }
@@ -149,19 +150,22 @@ final class NotificationManager {
             }
             permissionStatus = granted ? .allowed : .denied
             NotificationLog.logger.info("Notification permission response: granted=\(granted)")
-            lastErrorMessage = nil
+            lastFailure = nil
             if granted {
                 resultUpdatesEnabled = true
                 defaults.set(true, forKey: resultUpdatesEnabledKey)
                 UIApplication.shared.registerForRemoteNotifications()
             }
         } catch {
-            lastErrorMessage = "Notifications couldn’t be enabled. Please try again."
+            lastFailure = .message("Notifications couldn’t be enabled. Please try again.")
             await refreshAuthorizationStatus()
         }
     }
 
     func disableResultUpdates() async {
+        isSyncing = true
+        lastFailure = nil
+        defer { isSyncing = false }
         resultUpdatesEnabled = false
         defaults.set(false, forKey: resultUpdatesEnabledKey)
         subscribedRolls.removeAll()
@@ -181,7 +185,7 @@ final class NotificationManager {
     }
 
     func failedToRegister(error: Error) {
-        lastErrorMessage = "This device couldn’t register for notifications."
+        lastFailure = .message("This device couldn’t register for notifications.")
     }
 
     func refreshAuthorizationStatus() async {
@@ -200,6 +204,9 @@ final class NotificationManager {
     }
 
     func removeResultSubscriptions() async {
+        isSyncing = true
+        lastFailure = nil
+        defer { isSyncing = false }
         subscribedRolls.removeAll()
         persistRolls()
         do {
@@ -208,7 +215,7 @@ final class NotificationManager {
                 method: .delete
             )
         } catch {
-            lastErrorMessage = "Saved result notification subscriptions couldn’t be removed from the server."
+            lastFailure = .from(error, fallback: "Saved notification subscriptions couldn’t be removed. Please try again.")
         }
     }
 
@@ -257,7 +264,11 @@ final class NotificationManager {
         }
 
         syncInProgress = true
-        defer { syncInProgress = false }
+        isSyncing = true
+        defer {
+            syncInProgress = false
+            isSyncing = false
+        }
         repeat {
             syncRequestedWhileInProgress = false
             await performSync(deviceToken: self.deviceToken ?? deviceToken)
@@ -287,11 +298,10 @@ final class NotificationManager {
                     method: .post
                 )
             }
-            lastErrorMessage = nil
+            lastFailure = nil
             NotificationLog.logger.info("APNs registration sync completed")
         } catch {
-            lastErrorMessage = (error as? LocalizedError)?.errorDescription
-                ?? "Notification registration couldn’t be completed."
+            lastFailure = .from(error, fallback: "Notification registration couldn’t be completed. Please try again.")
             NotificationLog.logger.error("APNs registration sync failed: \(String(describing: error), privacy: .public)")
         }
     }
@@ -306,14 +316,14 @@ final class NotificationManager {
     }
 
     private func removeRemoteRegistration() async {
-        var removalFailed = false
+        var removalError: Error?
         do {
             try await client.send(
                 endpoint: .pushDevice(deviceID: deviceID),
                 method: .delete
             )
         } catch {
-            removalFailed = true
+            removalError = error
         }
         do {
             try await client.send(
@@ -321,13 +331,13 @@ final class NotificationManager {
                 method: .delete
             )
         } catch {
-            removalFailed = true
+            removalError = removalError ?? error
         }
-        if removalFailed {
-            lastErrorMessage = "Notification registration couldn’t be removed from the server."
+        if let removalError {
+            lastFailure = .from(removalError, fallback: "Notification registration couldn’t be removed. Please try again.")
         } else {
             defaults.set(false, forKey: remoteRegistrationKey)
-            lastErrorMessage = nil
+            lastFailure = nil
         }
     }
 

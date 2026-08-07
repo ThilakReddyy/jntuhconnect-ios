@@ -64,6 +64,33 @@ final class ResultFlowUITests: XCTestCase {
         add(screenshot)
     }
 
+    func testOfflineStudentResultStopsLoadingAndOffersRetry() throws {
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-ui-test-offline",
+            "-UIPreferredContentSizeCategoryName",
+            "UICTContentSizeCategoryAccessibilityExtraExtraExtraLarge"
+        ]
+        app.launch()
+
+        let field = app.textFields["Hall ticket number"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("18E51A0479")
+        app.buttons["View result"].tap()
+
+        XCTAssertTrue(app.descendants(matching: .any)["app.requestError.offline"].waitForExistence(timeout: 8))
+        let retry = app.buttons["Try again"]
+        XCTAssertTrue(retry.exists)
+        if !retry.isHittable { app.swipeUp() }
+        XCTAssertTrue(retry.isHittable, "Retry must remain reachable at the largest Accessibility text size")
+        XCTAssertFalse(app.descendants(matching: .any)["app.loading"].exists)
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "offline-student-result"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+    }
+
     func testContrastSheetProvidesTwoRollNumberFields() throws {
         let app = XCUIApplication()
         app.launch()

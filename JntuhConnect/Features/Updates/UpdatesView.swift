@@ -22,13 +22,25 @@ struct UpdatesView: View {
                 )
                 .listRowBackground(Color.clear)
                 .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
-            } else if let message = store.errorMessage, store.updates.isEmpty {
-                ContentUnavailableView {
-                    Label("Updates unavailable", systemImage: "wifi.exclamationmark")
-                } description: { Text(message) } actions: {
-                    Button("Try again") { Task { await store.load() } }
-                }.listRowBackground(Color.clear)
+            } else if let failure = store.failure, store.updates.isEmpty {
+                AppRequestErrorView(failure, compact: true) { Task { await store.load() } }
+                    .listRowBackground(Color.clear)
+                    .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+            } else if store.updates.isEmpty {
+                ContentUnavailableView(
+                    "No updates yet",
+                    systemImage: "bell",
+                    description: Text("New JNTUH notices will appear here when they are published.")
+                )
+                .listRowBackground(Color.clear)
             } else {
+                if let failure = store.failure {
+                    AppRequestErrorView(failure, actionTitle: "Refresh again", compact: true) {
+                        Task { await store.load() }
+                    }
+                    .listRowBackground(Color.clear)
+                }
+
                 ForEach(store.updates) { update in
                     Button { presentedURL = update.link } label: {
                         VStack(alignment: .leading, spacing: 8) {
@@ -54,13 +66,9 @@ struct UpdatesView: View {
                         Spacer()
                     }
                     .listRowBackground(Color.clear)
-                } else if let message = store.paginationErrorMessage {
-                    ContentUnavailableView {
-                        Label("More updates unavailable", systemImage: "wifi.exclamationmark")
-                    } description: {
-                        Text(message)
-                    } actions: {
-                        Button("Try again") { Task { await store.loadNextPage() } }
+                } else if let failure = store.paginationFailure {
+                    AppRequestErrorView(failure, compact: true) {
+                        Task { await store.loadNextPage() }
                     }
                     .listRowBackground(Color.clear)
                 }

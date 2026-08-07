@@ -30,15 +30,8 @@ struct ExtendedResultView: View {
                 statusView("Result is being prepared", message, "clock.arrow.circlepath")
             case .unavailable(let message):
                 statusView("Not available", message, "info.circle")
-            case .failed(let message):
-                ContentUnavailableView {
-                    Label("Couldn’t load report", systemImage: "wifi.exclamationmark")
-                } description: {
-                    Text(message)
-                } actions: {
-                    Button("Try again") { Task { await store.load(activeRequest) } }
-                        .buttonStyle(.borderedProminent)
-                }
+            case .failed(let failure):
+                AppRequestErrorView(failure, scrollable: true) { Task { await store.load(activeRequest) } }
             case .loaded(let payload):
                 payloadView(payload)
             }

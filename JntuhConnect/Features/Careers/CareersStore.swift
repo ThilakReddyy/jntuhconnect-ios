@@ -7,8 +7,8 @@ final class CareersStore {
     private(set) var jobs: [Job] = []
     private(set) var isLoading = false
     private(set) var isLoadingMore = false
-    private(set) var errorMessage: String?
-    private(set) var paginationErrorMessage: String?
+    private(set) var failure: RequestFailure?
+    private(set) var paginationFailure: RequestFailure?
     private(set) var hasMore = false
 
     var keyword = ""
@@ -19,6 +19,7 @@ final class CareersStore {
     private let client: APIClient
     private var requestID: UUID?
     private var currentPage = 1
+    private var loadedQueryIdentity: String?
 
     init(client: APIClient = .live) {
         self.client = client
@@ -46,7 +47,10 @@ final class CareersStore {
     func load() async {
         currentPage = 1
         hasMore = false
-        paginationErrorMessage = nil
+        paginationFailure = nil
+        if loadedQueryIdentity != nil, loadedQueryIdentity != queryIdentity {
+            jobs = []
+        }
         await loadPage(1, replacingJobs: true)
     }
 
@@ -71,10 +75,10 @@ final class CareersStore {
         requestID = id
         if replacingJobs {
             isLoading = true
-            errorMessage = nil
+            failure = nil
         } else {
             isLoadingMore = true
-            paginationErrorMessage = nil
+            paginationFailure = nil
         }
 
         do {
@@ -93,6 +97,7 @@ final class CareersStore {
 
             if replacingJobs {
                 jobs = response.jobs
+                loadedQueryIdentity = queryIdentity
             } else {
                 let knownIDs = Set(jobs.map(\.id))
                 jobs.append(contentsOf: response.jobs.filter { !knownIDs.contains($0.id) })
@@ -108,11 +113,11 @@ final class CareersStore {
             }
         } catch {
             guard requestID == id else { return }
-            let message = (error as? LocalizedError)?.errorDescription ?? "Unable to load opportunities."
+            let requestFailure = RequestFailure.from(error, fallback: "We couldn’t load opportunities. Please try again.")
             if replacingJobs {
-                errorMessage = message
+                failure = requestFailure
             } else {
-                paginationErrorMessage = message
+                paginationFailure = requestFailure
             }
             isLoading = false
             isLoadingMore = false

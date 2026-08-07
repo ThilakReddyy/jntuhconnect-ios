@@ -18,7 +18,9 @@ actor APIClient {
             let configuration = URLSessionConfiguration.ephemeral
             configuration.timeoutIntervalForRequest = 30
             configuration.timeoutIntervalForResource = 60
-            configuration.waitsForConnectivity = true
+            // Fail promptly when the device is offline so the UI can explain
+            // how to reconnect instead of leaving a loader on screen.
+            configuration.waitsForConnectivity = false
             configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
             configuration.urlCache = nil
             configuration.httpAdditionalHeaders = [
@@ -33,6 +35,7 @@ actor APIClient {
 
     func fetch<T: Decodable & Sendable>(_ type: T.Type, endpoint: Endpoint) async throws -> T {
         guard let apiKey, !apiKey.isEmpty else { throw APIError.missingAPIConfiguration }
+        try Self.throwUITestFailureIfRequested()
         let url = try endpoint.url(relativeTo: baseURL)
         let request = APIRequestFactory.makeRequest(url: url, apiKey: apiKey)
 
@@ -48,12 +51,7 @@ actor APIClient {
         } catch let error as APIError {
             throw error
         } catch let error as URLError {
-            switch error.code {
-            case .notConnectedToInternet, .networkConnectionLost: throw APIError.offline
-            case .timedOut: throw APIError.timedOut
-            case .cancelled: throw CancellationError()
-            default: throw APIError.invalidResponse
-            }
+            try Self.rethrow(error)
         }
     }
 
@@ -77,6 +75,7 @@ actor APIClient {
 
     private func perform(endpoint: Endpoint, method: HTTPMethod, body: Data?) async throws {
         guard let apiKey, !apiKey.isEmpty else { throw APIError.missingAPIConfiguration }
+        try Self.throwUITestFailureIfRequested()
         let url = try endpoint.url(relativeTo: baseURL)
         let request = APIRequestFactory.makeRequest(
             url: url,
@@ -92,13 +91,32 @@ actor APIClient {
         } catch let error as APIError {
             throw error
         } catch let error as URLError {
-            switch error.code {
-            case .notConnectedToInternet, .networkConnectionLost: throw APIError.offline
-            case .timedOut: throw APIError.timedOut
-            case .cancelled: throw CancellationError()
-            default: throw APIError.invalidResponse
-            }
+            try Self.rethrow(error)
         }
+    }
+
+    private static func rethrow(_ error: URLError) throws -> Never {
+        switch error.code {
+        case .notConnectedToInternet, .networkConnectionLost, .dataNotAllowed,
+             .internationalRoamingOff, .callIsActive:
+            throw APIError.offline
+        case .timedOut:
+            throw APIError.timedOut
+        case .cancelled:
+            throw CancellationError()
+        case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+            throw APIError.invalidResponse
+        default:
+            throw APIError.invalidResponse
+        }
+    }
+
+    private static func throwUITestFailureIfRequested() throws {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        if arguments.contains("-ui-test-offline") { throw APIError.offline }
+        if arguments.contains("-ui-test-server-error") { throw APIError.httpStatus(503, nil) }
+        #endif
     }
 
 }

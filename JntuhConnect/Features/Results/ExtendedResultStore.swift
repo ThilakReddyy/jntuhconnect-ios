@@ -16,7 +16,7 @@ enum ExtendedResultState: Sendable {
     case loaded(ExtendedResultPayload)
     case pending(String)
     case unavailable(String)
-    case failed(String)
+    case failed(RequestFailure)
 }
 
 @MainActor @Observable
@@ -27,8 +27,8 @@ final class ExtendedResultStore {
 
     init(client: APIClient = .live) { self.client = client }
 
-    func fail(_ message: String) {
-        state = .failed(message)
+    func fail(_ failure: RequestFailure) {
+        state = .failed(failure)
     }
 
     func load(_ request: ResultRequest) async {
@@ -83,7 +83,7 @@ final class ExtendedResultStore {
             return
         } catch {
             guard requestID == id else { return }
-            state = .failed((error as? LocalizedError)?.errorDescription ?? "Unable to load this report.")
+            state = .failed(.from(error, fallback: "We couldn’t load this report. Please try again."))
         }
     }
 

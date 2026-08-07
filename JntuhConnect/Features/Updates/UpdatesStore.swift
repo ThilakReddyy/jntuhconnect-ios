@@ -6,8 +6,8 @@ import Observation
 final class UpdatesStore {
     private(set) var updates: [LatestNotification] = []
     private(set) var isLoading = false
-    private(set) var errorMessage: String?
-    private(set) var paginationErrorMessage: String?
+    private(set) var failure: RequestFailure?
+    private(set) var paginationFailure: RequestFailure?
     private(set) var canLoadMore = true
     var category = "all" {
         didSet {
@@ -15,8 +15,8 @@ final class UpdatesStore {
                 requestID = nil
                 updates = []
                 isLoading = false
-                errorMessage = nil
-                paginationErrorMessage = nil
+                failure = nil
+                paginationFailure = nil
                 nextPage = 1
                 canLoadMore = true
             }
@@ -31,7 +31,7 @@ final class UpdatesStore {
     func load() async {
         nextPage = 1
         canLoadMore = true
-        paginationErrorMessage = nil
+        paginationFailure = nil
         await loadPage(1, replacingUpdates: true)
     }
 
@@ -45,9 +45,9 @@ final class UpdatesStore {
         requestID = id
         isLoading = true
         if replacingUpdates {
-            errorMessage = nil
+            failure = nil
         } else {
-            paginationErrorMessage = nil
+            paginationFailure = nil
         }
 
         do {
@@ -73,11 +73,11 @@ final class UpdatesStore {
             if requestID == id { isLoading = false }
         } catch {
             guard requestID == id else { return }
-            let message = (error as? LocalizedError)?.errorDescription ?? "Unable to load updates."
+            let requestFailure = RequestFailure.from(error, fallback: "We couldn’t load updates. Please try again.")
             if replacingUpdates {
-                errorMessage = message
+                failure = requestFailure
             } else {
-                paginationErrorMessage = message
+                paginationFailure = requestFailure
             }
             isLoading = false
         }

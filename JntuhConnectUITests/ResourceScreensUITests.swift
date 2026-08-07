@@ -62,6 +62,50 @@ final class ResourceScreensUITests: XCTestCase {
         attach("help-center")
     }
 
+    func testHelpCenterSupportButtonIsReadableInDarkMode() {
+        launchApp(arguments: ["-appearance", "dark"])
+        openExploreTool("explore.help")
+
+        let supportButton = app.buttons["help.openSupportChannel"]
+        for _ in 0..<8 where !supportButton.isHittable { app.swipeUp() }
+        XCTAssertTrue(supportButton.waitForExistence(timeout: 5))
+        XCTAssertTrue(supportButton.isHittable)
+        attach("help-center-support-dark")
+    }
+
+    func testOfflineResourceStopsLoadingAndOffersRetry() {
+        launchApp(arguments: ["-ui-test-offline"])
+        openExploreTool("explore.resource.calendars")
+
+        XCTAssertTrue(app.descendants(matching: .any)["app.requestError.offline"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["What you can try"].exists)
+        XCTAssertTrue(app.staticTexts["Turn Airplane Mode on and off if the connection is stuck."].exists)
+        XCTAssertTrue(app.buttons["Try again"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["app.loading"].exists)
+        attach("offline-resource")
+    }
+
+    func testOfflineCareersStopsLoadingAndOffersRetry() {
+        launchApp(arguments: ["-ui-test-offline", "-appearance", "dark"])
+        openExploreTool("explore.careers")
+
+        XCTAssertTrue(app.descendants(matching: .any)["app.requestError.offline"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["Try again"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["app.loading"].exists)
+        attach("offline-careers")
+    }
+
+    func testServerErrorUpdatesUsesServerCopy() {
+        launchApp(arguments: ["-ui-test-server-error"])
+        openExploreTool("explore.updates")
+
+        XCTAssertTrue(app.descendants(matching: .any)["app.requestError.server"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.staticTexts["What you can try"].exists)
+        XCTAssertTrue(app.buttons["Try again"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["app.loading"].exists)
+        attach("server-error-updates")
+    }
+
     func testHomeSearchOpensUnifiedFourSectionResult() {
         launchApp()
         selectRootTab("Home", marker: app.textFields["Hall ticket number"])
