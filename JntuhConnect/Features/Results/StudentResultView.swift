@@ -4,6 +4,7 @@ struct StudentResultView: View {
     let rollNumber: RollNumber
     @Bindable var recentStore: RecentSearchStore
 
+    @Environment(\.dismiss) private var dismiss
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedSection: StudentResultSection
@@ -28,7 +29,9 @@ struct StudentResultView: View {
         Group {
             if let details = availableDetails {
                 resultShell(details: details, academic: academicResult)
-                    .onAppear { recentStore.save(details) }
+                    .onAppear {
+                        recentStore.save(details)
+                    }
             } else {
                 identityLoadingState
             }
@@ -36,7 +39,19 @@ struct StudentResultView: View {
         .background(Color.appBackground)
         .navigationTitle("Student Result")
         .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbarVisibility(.visible, for: .navigationBar)
         .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    dismiss()
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
+                }
+                .accessibilityIdentifier("studentResult.back")
+            }
+        }
         .onGeometryChange(for: CGFloat.self) { geometry in
             geometry.size.width
         } action: { width in

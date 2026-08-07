@@ -7,8 +7,8 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     IPHONEOS_DEPLOYMENT_TARGET: "18.0"
-    CURRENT_PROJECT_VERSION: 1
-    MARKETING_VERSION: 1.0.0
+    CURRENT_PROJECT_VERSION: 4
+    MARKETING_VERSION: 1.0.3
 targets:
   JntuhConnect:
     type: application
@@ -23,6 +23,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.dhethi.jntuhconnect.ios
         DEVELOPMENT_TEAM: CJYZD3579U
         CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: JntuhConnect/JntuhConnect.entitlements
         GENERATE_INFOPLIST_FILE: NO
         INFOPLIST_FILE: JntuhConnect/Resources/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

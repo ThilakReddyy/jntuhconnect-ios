@@ -47,6 +47,11 @@ struct PrivacyPolicyView: View {
                     title: "Result requests",
                     detail: "The hall ticket number you enter is sent over HTTPS to the JNTUH Connect backend so it can return the requested academic record."
                 )
+                PrivacyDetailRow(
+                    symbol: "bell.badge",
+                    title: "Result notifications",
+                    detail: "If you explicitly enable result updates in Settings, a random device identifier, Apple push token, and hall ticket numbers you search afterward are sent to the backend to deliver relevant notifications."
+                )
             } header: {
                 Text("Sent when you use a feature")
                     .accessibilityIdentifier("privacy.sentData")
@@ -61,8 +66,12 @@ struct PrivacyPolicyView: View {
             }
 
             Section("Your choices") {
-                Text("You can choose not to submit a result request and can clear locally saved summaries and document shortcuts from Settings.")
+                Text("You can choose not to submit a result request or enable result updates. You can turn result updates off in this app’s Settings, and clearing saved data also removes hall-ticket notification subscriptions from the backend. System notification permission remains under your control in iOS Settings.")
                 Text("For backend retention questions or a deletion request, use App Support. Never post a hall ticket number or academic document in a public issue; ask the maintainer to arrange a private channel.")
+            }
+
+            Section("Independent service") {
+                Text("JNTUH Connect is an independent student utility and is not affiliated with, authorized by, or endorsed by Jawaharlal Nehru Technological University Hyderabad. University names and links identify the source of academic information and official documents.")
             }
 
             Section("Policy and support") {

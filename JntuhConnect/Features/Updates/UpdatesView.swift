@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct UpdatesView: View {
+    @Environment(\.dismiss) private var dismiss
     @State private var store = UpdatesStore()
     @State private var presentedURL: URL?
     private let categories = ["all", "results"]
@@ -40,11 +41,47 @@ struct UpdatesView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityHint("Opens the update on the JNTUH website")
+                    .onAppear {
+                        guard update.id == store.updates.last?.id else { return }
+                        Task { await store.loadNextPage() }
+                    }
+                }
+
+                if store.isLoading && !store.updates.isEmpty {
+                    HStack {
+                        Spacer()
+                        ProgressView()
+                        Spacer()
+                    }
+                    .listRowBackground(Color.clear)
+                } else if let message = store.paginationErrorMessage {
+                    ContentUnavailableView {
+                        Label("More updates unavailable", systemImage: "wifi.exclamationmark")
+                    } description: {
+                        Text(message)
+                    } actions: {
+                        Button("Try again") { Task { await store.loadNextPage() } }
+                    }
+                    .listRowBackground(Color.clear)
                 }
             }
         }
         .listStyle(.insetGrouped)
         .navigationTitle("Updates")
+        .navigationBarTitleDisplayMode(.inline)
+        .navigationBarBackButtonHidden(true)
+        .toolbarVisibility(.visible, for: .navigationBar)
+        .toolbarVisibility(.hidden, for: .tabBar)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    dismiss()
+                } label: {
+                    Label("Back", systemImage: "chevron.left")
+                }
+                .accessibilityIdentifier("updates.back")
+            }
+        }
         .refreshable { await store.load() }
         .task(id: store.category) { await store.load() }
         .sheet(item: $presentedURL) { InAppBrowser(url: $0).ignoresSafeArea() }

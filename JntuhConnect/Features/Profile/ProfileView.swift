@@ -3,12 +3,14 @@ import SwiftUI
 struct ProfileView: View {
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.scenePhase) private var scenePhase
     @AppStorage("appearance") private var appearance = "system"
     @State private var presentedURL: URL?
     @Bindable var recentStore: RecentSearchStore
     let onNavigate: (AppRoute) -> Void
     @State private var isTopGlassVisible = false
     @State private var isConfirmingLocalDataClear = false
+    @State private var notificationManager = NotificationManager.shared
 
     var body: some View {
         GeometryReader { geometry in
@@ -38,10 +40,16 @@ struct ProfileView: View {
             Button("Clear Saved Data", role: .destructive) {
                 recentStore.clear()
                 recentStore.clearDocuments()
+                Task { await notificationManager.removeResultSubscriptions() }
             }
             Button("Cancel", role: .cancel) {}
         } message: {
-            Text("This removes recent student summaries and document shortcuts stored on this device. Your appearance setting is kept.")
+            Text("This removes recent student summaries, document shortcuts, and hall-ticket notification subscriptions. Your appearance setting is kept.")
+        }
+        .task { await notificationManager.refreshAuthorizationStatus() }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await notificationManager.refreshAuthorizationStatus() }
         }
     }
 
@@ -63,6 +71,7 @@ struct ProfileView: View {
             }
             Section { compactAppIdentity }
             Section("Appearance") { compactAppearancePicker }
+            Section("Notifications") { compactNotificationContent }
             Section("Data") {
                 LabeledContent("Saved students", value: String(recentStore.students.count))
                 LabeledContent("Document shortcuts", value: String(recentStore.documents.count))
@@ -90,7 +99,7 @@ struct ProfileView: View {
             }
             Section("About") {
                 Button { presentedURL = AppInformation.websiteURL } label: {
-                    Label("JNTUH Results website", systemImage: "safari")
+                    Label("JNTUH Connect website", systemImage: "safari")
                 }
                 ShareLink(item: AppInformation.websiteURL) {
                     Label("Share JNTUH Connect", systemImage: "square.and.arrow.up")
@@ -114,6 +123,7 @@ struct ProfileView: View {
                     VStack(spacing: 20) {
                         SettingsDashboardCard { regularAppIdentity }
                         SettingsDashboardCard("Appearance") { regularAppearancePicker }
+                        SettingsDashboardCard("Notifications") { regularNotificationContent }
                         SettingsDashboardCard("About") { regularAboutContent }
                     }
                     .frame(maxWidth: .infinity, alignment: .top)
@@ -150,6 +160,10 @@ struct ProfileView: View {
                 Text("Results, resources, and academic tools")
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
+                Text("Independent student utility — not affiliated with or endorsed by JNTUH.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, 6)
@@ -175,6 +189,10 @@ struct ProfileView: View {
                 Text("JNTUH Connect").font(.title3.bold())
                 Text("Results, resources, and academic tools")
                     .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Independent student utility — not affiliated with or endorsed by JNTUH.")
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -207,6 +225,82 @@ struct ProfileView: View {
             }
             .buttonStyle(.plain)
             .disabled(hasNoSavedData)
+        }
+    }
+
+    private var compactNotificationContent: some View {
+        Group {
+            LabeledContent("Result updates", value: notificationManager.resultUpdatesStatusTitle)
+            notificationExplanation
+            notificationAction
+            if let message = notificationManager.lastErrorMessage {
+                Text(message).font(.footnote).foregroundStyle(.red)
+            }
+        }
+    }
+
+    private var regularNotificationContent: some View {
+        VStack(spacing: 14) {
+            LabeledContent("Result updates", value: notificationManager.resultUpdatesStatusTitle)
+            Divider()
+            notificationExplanation
+            Divider()
+            notificationAction
+            if let message = notificationManager.lastErrorMessage {
+                Text(message).font(.footnote).foregroundStyle(.red)
+            }
+        }
+    }
+
+    private var notificationExplanation: some View {
+        Text(notificationManager.resultUpdatesEnabled
+             ? "Result updates are enabled. Hall ticket numbers you search are associated with this device so the backend can send relevant notifications."
+             : "Optional: get result updates for hall ticket numbers you search. Enabling this sends a random installation identifier, Apple push token, and those hall ticket numbers to the backend.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("profile.notifications.explanation")
+    }
+
+    @ViewBuilder
+    private var notificationAction: some View {
+        if notificationManager.resultUpdatesEnabled {
+            if notificationManager.permissionStatus == .notRequested {
+                Button {
+                    Task { await notificationManager.enableResultUpdates() }
+                } label: {
+                    Label("Allow Notifications", systemImage: "bell.badge")
+                }
+            }
+
+            Button {
+                Task { await notificationManager.disableResultUpdates() }
+            } label: {
+                Label("Turn Off Result Updates", systemImage: "bell.slash")
+            }
+            .accessibilityIdentifier("profile.notifications.disable")
+
+            if notificationManager.permissionStatus == .denied {
+                Button {
+                    notificationManager.openSystemSettings()
+                } label: {
+                    Label("Open System Settings", systemImage: "gear")
+                }
+            }
+        } else if notificationManager.permissionStatus == .denied {
+            Button {
+                notificationManager.openSystemSettings()
+            } label: {
+                Label("Allow in System Settings", systemImage: "gear")
+            }
+        } else {
+            Button {
+                Task { await notificationManager.enableResultUpdates() }
+            } label: {
+                Label("Enable Result Updates", systemImage: "bell.badge")
+            }
+            .accessibilityIdentifier("profile.notifications.enable")
         }
     }
 
@@ -265,13 +359,15 @@ struct ProfileView: View {
 
     private var websiteButton: some View {
         Button { presentedURL = AppInformation.websiteURL } label: {
-            SettingsActionLabel("JNTUH Results website", systemImage: "safari", showsChevron: false)
+            SettingsActionLabel("JNTUH Connect website", systemImage: "safari", showsChevron: false)
         }
         .buttonStyle(.plain)
     }
 
     private var hasNoSavedData: Bool {
-        recentStore.students.isEmpty && recentStore.documents.isEmpty
+        recentStore.students.isEmpty
+            && recentStore.documents.isEmpty
+            && !notificationManager.hasResultSubscriptions
     }
 
     private func updateTopGlass(_ isVisible: Bool) {

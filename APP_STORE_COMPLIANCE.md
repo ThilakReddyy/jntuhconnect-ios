@@ -1,6 +1,6 @@
 # App Store implementation notes
 
-Reviewed against Apple guidance available on July 14, 2026. This document records the App Store readiness features implemented in the iOS project.
+Reviewed against Apple guidance available on August 7, 2026. This document records the App Store readiness features implemented in the iOS project.
 
 ## iPhone and iPad support
 
@@ -16,6 +16,7 @@ Reviewed against Apple guidance available on July 14, 2026. This document record
 
 - The privacy manifest declares UserDefaults required-reason API use and confirms that tracking is disabled.
 - Hall-ticket numbers are declared as user identifiers used for app functionality.
+- Result notifications require an explicit in-app opt-in after a clear disclosure; searched hall-ticket numbers are not retained for notification subscriptions before that opt-in.
 - The app contains no document, photo, or video upload flow.
 - The app requests no protected-resource permissions.
 - The app contains no advertising or analytics SDK.
@@ -39,12 +40,26 @@ Reviewed against Apple guidance available on July 14, 2026. This document record
 - UI tests exercise core privacy behavior on representative iPhone and iPad simulators.
 - Release builds verify production compilation with code signing disabled for local validation.
 - The privacy policy, support page, and product website are publicly accessible.
+- Settings and the privacy policy identify the app as an independent student utility that is not affiliated with or endorsed by JNTUH.
 
 ## Privacy-manifest mapping
 
 | Data | Linked | Tracking | Purpose | Trigger |
 |---|---:|---:|---|---|
+| Name (student result) | Yes | No | App Functionality | Result response and backend cache |
 | User ID (hall-ticket number) | Yes | No | App Functionality | Result requests |
+| Device ID (installation ID and APNs token) | Yes | No | App Functionality | Explicit result-update opt-in |
+| Search history (result lookup) | Yes | No | App Functionality | Result requests and operational records |
+| Other data (marks, branch, CGPA, and academic records) | Yes | No | App Functionality | Result response and backend cache |
+
+## App Store Connect submission checks
+
+- Update App Privacy answers before submitting: declare linked Name, User ID, Device ID, Search History, and Other Data Types used for App Functionality, with tracking disabled.
+- Use the published privacy-policy URL and a working support URL, and confirm both are reachable without reviewer-only credentials.
+- State in Review Notes that the app has no account, purchases, advertising, or analytics; explain where Result Updates are enabled and that notification permission is requested only after that action.
+- Keep the results, notification, jobs, calendar, and syllabus backend services available throughout review.
+- Ensure the App Store description and screenshots describe the app as an independent student utility and do not imply university authorization or endorsement.
+- Confirm the Push Notifications capability is enabled for the App ID and that the distribution provisioning profile contains the APNs entitlement before upload.
 
 ## Apple references
 

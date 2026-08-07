@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/Language-Swift%206-F05138?style=for-the-badge&logo=swift" alt="Swift 6"/>
   <img src="https://img.shields.io/badge/UI-SwiftUI-0D96F6?style=for-the-badge&logo=swift" alt="SwiftUI"/>
   <img src="https://img.shields.io/badge/Min%20iOS-18.0-green?style=for-the-badge" alt="Minimum iOS 18"/>
-  <img src="https://img.shields.io/badge/Version-1.0.0-orange?style=for-the-badge" alt="Version 1.0.0"/>
+  <img src="https://img.shields.io/badge/Version-1.0.3-orange?style=for-the-badge" alt="Version 1.0.3"/>
 </p>
 
 <p align="center">

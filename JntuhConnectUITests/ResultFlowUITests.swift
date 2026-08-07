@@ -68,8 +68,12 @@ final class ResultFlowUITests: XCTestCase {
         let app = XCUIApplication()
         app.launch()
 
-        let contrast = app.buttons["home.quick.contrast"]
-        if !contrast.isHittable { app.swipeUp() }
+        let explore = app.buttons["Explore"].firstMatch
+        XCTAssertTrue(explore.waitForExistence(timeout: 5))
+        explore.tap()
+
+        let contrast = app.buttons["explore.contrast"]
+        for _ in 0..<6 where !contrast.isHittable { app.swipeUp() }
         XCTAssertTrue(contrast.waitForExistence(timeout: 5))
         contrast.tap()
 
@@ -80,5 +84,48 @@ final class ResultFlowUITests: XCTestCase {
         screenshot.name = "result-contrast-sheet"
         screenshot.lifetime = .keepAlways
         add(screenshot)
+    }
+
+    func testColdLaunchNotificationOpensUpdatesAndCanReturnHome() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-test-notification-updates"]
+        app.launch()
+
+        XCTAssertTrue(app.navigationBars["Updates"].waitForExistence(timeout: 8))
+        let back = app.buttons["updates.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 3))
+        back.tap()
+
+        XCTAssertTrue(app.textFields["Hall ticket number"].waitForExistence(timeout: 5))
+    }
+
+    func testActiveNotificationResetsCurrentScreenAndCanReturnHome() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-test-notification-active"]
+        app.launch()
+
+        let settings = app.buttons["Settings"].firstMatch
+        XCTAssertTrue(settings.waitForExistence(timeout: 5))
+        settings.tap()
+
+        XCTAssertTrue(app.navigationBars["Updates"].waitForExistence(timeout: 8))
+        let back = app.buttons["updates.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 3))
+        back.tap()
+
+        XCTAssertTrue(app.textFields["Hall ticket number"].waitForExistence(timeout: 5))
+    }
+
+    func testColdLaunchStudentNotificationOpensResultAndCanReturnHome() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["-ui-test-notification-student"]
+        app.launch()
+
+        XCTAssertTrue(app.navigationBars["Student Result"].waitForExistence(timeout: 8))
+        let back = app.buttons["studentResult.back"]
+        XCTAssertTrue(back.waitForExistence(timeout: 3))
+        back.tap()
+
+        XCTAssertTrue(app.textFields["Hall ticket number"].waitForExistence(timeout: 5))
     }
 }

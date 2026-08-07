@@ -20,6 +20,7 @@ struct ExploreView: View {
             Tool("Class result", "Rank an entire class", "person.3", .secondary, flow: .classResults)
         ]),
         ("Resources", [
+            Tool("Careers", "Internships and fresher engineering jobs", "briefcase", .appGold, destination: .careers),
             Tool("Updates", "Latest JNTUH notifications", "bell", .secondary, destination: .updates),
             Tool("Calendars", "Browse official academic calendars", "calendar", .secondary, destination: .resource(.calendars)),
             Tool("Syllabus", "Degree, regulation and branch PDFs", "book.closed", .secondary, destination: .resource(.syllabus)),
@@ -102,6 +103,10 @@ struct ExploreView: View {
                 .accessibilityIdentifier("explore.\(flow.rawValue)")
         } else if let destination = tool.destination {
             switch destination {
+            case .careers:
+                NavigationLink { CareersView() } label: { ToolRow(tool: tool) }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("explore.careers")
             case .updates:
                 NavigationLink { UpdatesView() } label: { ToolRow(tool: tool) }
                     .buttonStyle(.plain)
@@ -127,6 +132,7 @@ struct ExploreView: View {
 }
 
 private enum ToolDestination: Equatable {
+    case careers
     case updates
     case resource(ResourceKind)
     case channels

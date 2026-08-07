@@ -8,6 +8,9 @@ enum Endpoint: Sendable {
     case resultContrast(first: String, second: String)
     case classResults(rollNumber: String, type: String)
     case notifications(page: Int, category: String)
+    case jobs(page: Int, pageSize: Int, keyword: String, type: JobType?, companyType: CompanyType?, remote: Bool?)
+    case pushDevice(deviceID: UUID? = nil)
+    case resultSubscriptions(deviceID: UUID? = nil)
     case calendars
     case syllabus
 
@@ -20,6 +23,9 @@ enum Endpoint: Sendable {
         case .resultContrast: "getResultContrast"
         case .classResults: "getClassResults"
         case .notifications: "notifications"
+        case .jobs: "jobs"
+        case .pushDevice: "push-devices"
+        case .resultSubscriptions: "result-subscriptions"
         case .calendars: "calendars"
         case .syllabus: "syllabus"
         }
@@ -39,6 +45,17 @@ enum Endpoint: Sendable {
             [URLQueryItem(name: "rollNumber", value: rollNumber), URLQueryItem(name: "type", value: type)]
         case .notifications(let page, let category):
             [URLQueryItem(name: "page", value: String(page)), URLQueryItem(name: "category", value: category)]
+        case .jobs(let page, let pageSize, let keyword, let type, let companyType, let remote):
+            [
+                URLQueryItem(name: "page", value: String(page)),
+                URLQueryItem(name: "pageSize", value: String(pageSize)),
+                URLQueryItem(name: "keyword", value: keyword.isEmpty ? nil : keyword),
+                URLQueryItem(name: "type", value: type?.rawValue),
+                URLQueryItem(name: "companyType", value: companyType?.rawValue),
+                URLQueryItem(name: "remote", value: remote.map(String.init))
+            ].filter { $0.value != nil }
+        case .pushDevice(let deviceID), .resultSubscriptions(let deviceID):
+            deviceID.map { [URLQueryItem(name: "deviceId", value: $0.uuidString.lowercased())] } ?? []
         case .calendars, .syllabus:
             []
         }
@@ -49,6 +66,10 @@ enum Endpoint: Sendable {
             guard page >= 1, ["all", "results"].contains(category) else {
                 throw APIError.invalidRequest
             }
+        }
+        if case .jobs(let page, let pageSize, let keyword, _, _, _) = self,
+           page < 1 || !(1...100).contains(pageSize) || keyword.count > 100 {
+            throw APIError.invalidRequest
         }
         guard var components = URLComponents(
             url: baseURL.appending(path: path, directoryHint: .notDirectory),
