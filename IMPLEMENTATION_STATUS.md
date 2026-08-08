@@ -1,28 +1,50 @@
-# iOS parity status
+# iOS implementation status
 
-## Implemented and verified
+This document tracks native iOS feature coverage against the wider JNTUH Connect platform. It describes implemented code, not planned marketing claims.
 
-- Native SwiftUI lifecycle, iOS 18+ `TabView`, and root-owned `NavigationStack`
-- Obsidian Academic Home with direct primary hall-ticket search and minimized recent students
-- Reusable native result-entry sheet with trim/uppercase normalization, 10-character validation, keyboard submission, native detents, and one/two-roll forms
-- Academic result, all-attempt results, backlog report, credits checker, result contrast, class academic ranking, and class backlog ranking
-- Authenticated API integration, including HTTP 202 queued, HTTP 429 retry guidance, FastAPI/business errors, stale-response protection, offline, timeout, and cancellation states
-- Real result screens for semesters, attempts, subjects, backlogs, credits by year, two-student comparison, and class summaries/rankings
-- Root-owned result navigation so pushed report screens hide the persistent tab bar
-- Updates API integration, supported category filtering, pull-to-refresh, safe external links, and error states
-- Profile appearance selection, data controls, sharing, and about links
-- Adaptive near-monochrome light/dark palette, Dynamic Type layouts, 44-point controls, and VoiceOver labels/grouping
-- App icon and in-app mark based on the Android brand asset
-- Unit, decoding, endpoint, validation, live API harness, and XCUITest coverage
+## Implemented
 
-## Remaining non-result parity milestones
+### Result features
 
-1. Calendars and native PDF viewing
-2. Syllabus tree and native PDF viewing
-3. Important Questions
-4. Careers/jobs
-5. Channels and Help Center content
-6. Home update previews and richer update pagination
-7. APNs/Firebase push registration and notification routing
+- Hall-ticket validation, recent student summaries, and unified result navigation.
+- Consolidated academic results, every published attempt, backlogs, and credits.
+- Two-student result contrast.
+- Class academic rankings and class backlog views.
+- Backend pending, rate-limit, offline, timeout, cancellation, decoding, and server-error states.
+- Adaptive result layouts for iPhone/iPad, Dynamic Type, VoiceOver, and dark mode.
 
-These are intentionally not represented as live native data until their complete vertical slices are implemented.
+### Supporting features
+
+- Paginated result notifications with supported category filtering.
+- Academic calendars and syllabus trees with safe in-app document navigation.
+- Careers/jobs list, filters, and job detail presentation.
+- Channels and native Help Center content.
+- Home update previews and recent document shortcuts.
+- Profile appearance, privacy, support, local-data controls, and notification settings.
+
+### Notifications
+
+- Native APNs registration and stable random installation identifier.
+- Explicit result-update opt-in and permission handling.
+- Per-roll subscription synchronization with the backend.
+- Token refresh and invalid-subscription cleanup contract.
+- Foreground, warm-launch, and cold-launch routing to updates or student results.
+- User-facing privacy disclosure and controls to remove backend subscriptions.
+
+### Engineering and release readiness
+
+- SwiftUI lifecycle, Observation-based stores, structured concurrency, and actor-isolated networking.
+- Ephemeral URLSession and public API gateway configuration through ignored xcconfig.
+- XcodeGen project source, iPhone/iPad targets, privacy manifest, and APNs entitlement.
+- Unit, decoding, endpoint, notification, privacy/persistence, live API, and UI test coverage.
+- App Store privacy/compliance documentation.
+
+## Remaining platform parity
+
+- Grace-marks eligibility and CMM proof upload/review experience.
+- Downloadable watermarked CMM sample.
+- Academic Journey, Wrapped, Excel result import, and browser-style print/export experiences.
+- In-app MCP education/setup equivalent to the website.
+- Any Android/web-only content or experiments not yet promoted to the shared product contract.
+
+New work should be added only as a complete vertical slice: endpoint/domain model, store, native UI states, accessibility, privacy/compliance review, and tests.

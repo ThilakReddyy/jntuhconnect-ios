@@ -58,6 +58,7 @@ final class NotificationManager {
     private(set) var lastFailure: RequestFailure?
     private(set) var isSyncing = false
     private(set) var pendingRoute: NotificationRoute?
+    private(set) var isStartupPromptPresented = false
 
     private let client: APIClient
     private let defaults: UserDefaults
@@ -72,6 +73,7 @@ final class NotificationManager {
     private let rollsKey = "notificationSubscribedRolls"
     private let remoteRegistrationKey = "notificationRemoteRegistrationStored"
     private let resultUpdatesEnabledKey = "notificationResultUpdatesEnabled"
+    private let startupPromptShownKey = "notificationStartupPromptShown"
 
     var hasResultSubscriptions: Bool { !subscribedRolls.isEmpty }
 
@@ -118,6 +120,61 @@ final class NotificationManager {
         }
     }
 
+    func scheduleStartupPrompt() async {
+        #if DEBUG
+        let forcePrompt = ProcessInfo.processInfo.arguments.contains("-ui-test-startup-notification-prompt")
+        let isRunningUITests = ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+            || ProcessInfo.processInfo.environment["XCTestBundlePath"] != nil
+        if isRunningUITests, !forcePrompt { return }
+        #else
+        let forcePrompt = false
+        #endif
+
+        if !forcePrompt {
+            await refreshAuthorizationStatus()
+            guard permissionStatus == .notRequested,
+                  !resultUpdatesEnabled,
+                  !defaults.bool(forKey: startupPromptShownKey) else { return }
+        }
+
+        #if DEBUG
+        let promptDelay: Duration = forcePrompt ? .milliseconds(250) : .seconds(15)
+        #else
+        let promptDelay: Duration = .seconds(15)
+        #endif
+
+        do {
+            try await Task.sleep(for: promptDelay)
+        } catch {
+            return
+        }
+
+        guard UIApplication.shared.applicationState == .active,
+              !isPresentingAnotherModal else { return }
+        if !forcePrompt {
+            await refreshAuthorizationStatus()
+            guard permissionStatus == .notRequested,
+                  !resultUpdatesEnabled,
+                  !defaults.bool(forKey: startupPromptShownKey) else { return }
+        }
+
+        defaults.set(true, forKey: startupPromptShownKey)
+        isStartupPromptPresented = true
+    }
+
+    func dismissStartupPrompt() {
+        isStartupPromptPresented = false
+    }
+
+    private var isPresentingAnotherModal: Bool {
+        UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .flatMap(\.windows)
+            .first(where: \.isKeyWindow)?
+            .rootViewController?
+            .presentedViewController != nil
+    }
+
     /// Records a valid searched roll only after the user has explicitly opted
     /// in to result updates. If APNs registration has already completed, the
     /// backend subscription is sent in the same flow; otherwise the token
@@ -139,6 +196,7 @@ final class NotificationManager {
     }
 
     func enableResultUpdates() async {
+        dismissStartupPrompt()
         do {
             let granted: Bool
             if permissionStatus == .notRequested {

@@ -167,6 +167,20 @@ final class ResourceScreensUITests: XCTestCase {
         attach("privacy-and-data")
     }
 
+    func testStartupNotificationPromptExplainsPrivacyAndCanBeDeferred() {
+        launchApp(arguments: ["-ui-test-startup-notification-prompt"])
+
+        let prompt = app.descendants(matching: .any)["notifications.startup.prompt"]
+        XCTAssertTrue(prompt.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Notifications are optional"].exists)
+        XCTAssertTrue(app.buttons["notifications.startup.enable"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["notifications.startup.privacy"].exists)
+        attach("startup-notification-privacy-prompt")
+
+        app.buttons["notifications.startup.notNow"].tap()
+        XCTAssertTrue(prompt.waitForNonExistence(timeout: 3))
+    }
+
     private func assertPrivacySectionIsReachable(_ identifier: String) {
         let section = app.descendants(matching: .any)[identifier]
         for _ in 0..<6 where !section.exists { app.swipeUp() }

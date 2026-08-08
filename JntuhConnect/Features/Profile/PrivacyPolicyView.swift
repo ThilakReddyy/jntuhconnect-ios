@@ -50,7 +50,7 @@ struct PrivacyPolicyView: View {
                 PrivacyDetailRow(
                     symbol: "bell.badge",
                     title: "Result notifications",
-                    detail: "If you explicitly enable result updates in Settings, a random device identifier, Apple push token, and hall ticket numbers you search afterward are sent to the backend to deliver relevant notifications."
+                    detail: "If you explicitly enable notifications from the startup explanation or Settings, a random device identifier, Apple push token, and hall ticket numbers you search afterward are sent to the backend to deliver relevant notifications."
                 )
             } header: {
                 Text("Sent when you use a feature")
