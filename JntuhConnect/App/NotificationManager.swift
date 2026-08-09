@@ -66,8 +66,9 @@ final class NotificationManager {
     private let deviceID: UUID
     private var deviceToken: String?
     private var subscribedRolls: Set<String>
-    private var syncInProgress = false
-    private var syncRequestedWhileInProgress = false
+    private var backendMutationTail: Task<Void, Never>?
+    private var backendMutationTailID = 0
+    private var pendingBackendMutationCount = 0
 
     private let deviceIDKey = "notificationDeviceID"
     private let rollsKey = "notificationSubscribedRolls"
@@ -89,11 +90,13 @@ final class NotificationManager {
     init(
         client: APIClient = .live,
         defaults: UserDefaults = .standard,
-        notificationCenter: UNUserNotificationCenter = .current()
+        notificationCenter: UNUserNotificationCenter = .current(),
+        initialPermissionStatus: NotificationPermissionStatus = .notRequested
     ) {
         self.client = client
         self.defaults = defaults
         self.notificationCenter = notificationCenter
+        permissionStatus = initialPermissionStatus
         resultUpdatesEnabled = defaults.bool(forKey: resultUpdatesEnabledKey)
 
         if let stored = defaults.string(forKey: deviceIDKey), let id = UUID(uuidString: stored) {
@@ -138,9 +141,9 @@ final class NotificationManager {
         }
 
         #if DEBUG
-        let promptDelay: Duration = forcePrompt ? .milliseconds(250) : .seconds(15)
+        let promptDelay: Duration = forcePrompt ? .milliseconds(250) : .seconds(7)
         #else
-        let promptDelay: Duration = .seconds(15)
+        let promptDelay: Duration = .seconds(7)
         #endif
 
         do {
@@ -221,9 +224,7 @@ final class NotificationManager {
     }
 
     func disableResultUpdates() async {
-        isSyncing = true
         lastFailure = nil
-        defer { isSyncing = false }
         resultUpdatesEnabled = false
         defaults.set(false, forKey: resultUpdatesEnabledKey)
         subscribedRolls.removeAll()
@@ -233,12 +234,9 @@ final class NotificationManager {
 
     func receivedDeviceToken(_ data: Data) async {
         let token = data.map { String(format: "%02x", $0) }.joined()
-        if token == deviceToken, syncInProgress {
-            NotificationLog.logger.debug("Ignored duplicate APNs token callback during active sync")
-            return
-        }
+        let isDuplicate = token == deviceToken
         deviceToken = token
-        NotificationLog.logger.info("Received APNs device token")
+        NotificationLog.logger.info("Received APNs device token; duplicate=\(isDuplicate)")
         await syncIfPossible()
     }
 
@@ -262,18 +260,11 @@ final class NotificationManager {
     }
 
     func removeResultSubscriptions() async {
-        isSyncing = true
         lastFailure = nil
-        defer { isSyncing = false }
         subscribedRolls.removeAll()
         persistRolls()
-        do {
-            try await client.send(
-                endpoint: .resultSubscriptions(deviceID: deviceID),
-                method: .delete
-            )
-        } catch {
-            lastFailure = .from(error, fallback: "Saved notification subscriptions couldn’t be removed. Please try again.")
+        await enqueueBackendMutation {
+            await self.performResultSubscriptionRemoval()
         }
     }
 
@@ -315,22 +306,13 @@ final class NotificationManager {
     private func syncIfPossible() async {
         guard resultUpdatesEnabled,
               permissionStatus == .allowed,
-              let deviceToken else { return }
-        if syncInProgress {
-            syncRequestedWhileInProgress = true
-            return
+              deviceToken != nil else { return }
+        await enqueueBackendMutation {
+            guard self.resultUpdatesEnabled,
+                  self.permissionStatus == .allowed,
+                  let deviceToken = self.deviceToken else { return }
+            await self.performSync(deviceToken: deviceToken)
         }
-
-        syncInProgress = true
-        isSyncing = true
-        defer {
-            syncInProgress = false
-            isSyncing = false
-        }
-        repeat {
-            syncRequestedWhileInProgress = false
-            await performSync(deviceToken: self.deviceToken ?? deviceToken)
-        } while syncRequestedWhileInProgress
     }
 
     private func performSync(deviceToken: String) async {
@@ -369,11 +351,30 @@ final class NotificationManager {
     }
 
     private func unregisterRemoteDeviceIfNeeded() async {
-        guard defaults.bool(forKey: remoteRegistrationKey) else { return }
-        await removeRemoteRegistration()
+        await enqueueBackendMutation {
+            guard self.defaults.bool(forKey: self.remoteRegistrationKey) else { return }
+            await self.performRemoteRegistrationRemoval()
+        }
     }
 
     private func removeRemoteRegistration() async {
+        await enqueueBackendMutation {
+            await self.performRemoteRegistrationRemoval()
+        }
+    }
+
+    private func performResultSubscriptionRemoval() async {
+        do {
+            try await client.send(
+                endpoint: .resultSubscriptions(deviceID: deviceID),
+                method: .delete
+            )
+        } catch {
+            lastFailure = .from(error, fallback: "Saved notification subscriptions couldn’t be removed. Please try again.")
+        }
+    }
+
+    private func performRemoteRegistrationRemoval() async {
         var removalError: Error?
         do {
             try await client.send(
@@ -396,6 +397,31 @@ final class NotificationManager {
         } else {
             defaults.set(false, forKey: remoteRegistrationKey)
             lastFailure = nil
+        }
+    }
+
+    private func enqueueBackendMutation(
+        _ operation: @escaping @MainActor @Sendable () async -> Void
+    ) async {
+        let previous = backendMutationTail
+        backendMutationTailID += 1
+        let operationID = backendMutationTailID
+        pendingBackendMutationCount += 1
+        isSyncing = true
+
+        let task = Task { @MainActor in
+            if let previous {
+                await previous.value
+            }
+            await operation()
+        }
+        backendMutationTail = task
+        await task.value
+
+        pendingBackendMutationCount -= 1
+        isSyncing = pendingBackendMutationCount > 0
+        if backendMutationTailID == operationID {
+            backendMutationTail = nil
         }
     }
 
