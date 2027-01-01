@@ -48,9 +48,20 @@ struct Semester: Codable, Identifiable, Sendable {
     let semesterCredits: Double
     let semesterGrades: Double
     let semesterSGPA: String
+    let sgpaWithBacklogs: String?
     let subjects: [Subject]
 
     var id: String { semester }
+
+    var displaySGPA: String {
+        guard failed, let sgpaWithBacklogs, !sgpaWithBacklogs.isEmpty else { return semesterSGPA }
+        return sgpaWithBacklogs
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case backlogs, failed, semester, semesterCredits, semesterGrades, semesterSGPA, subjects
+        case sgpaWithBacklogs = "SGPAWithBacklogs"
+    }
 }
 
 struct Subject: Codable, Identifiable, Sendable {

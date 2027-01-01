@@ -432,7 +432,7 @@ private struct AcademicSemesterCard: View {
     }
 
     private var sgpaBadge: some View {
-        Text("SGPA \(semester.semesterSGPA)")
+        Text("SGPA \(semester.displaySGPA)")
             .font(.caption.weight(.semibold).monospacedDigit())
             .padding(.horizontal, 10).padding(.vertical, 6)
             .background(Color.primary.opacity(0.07), in: Capsule())

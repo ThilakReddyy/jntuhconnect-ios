@@ -45,6 +45,21 @@ struct AcademicResultDecodingTests {
         #expect(response.results.semesters.first?.subjects.first?.grade == "A+")
     }
 
+    @Test func selectsSGPAForEachAcademicSemester() throws {
+        let json = #"""
+        [
+          {"semester":"2-2","failed":true,"backlogs":2.0,"semesterCredits":14,"semesterGrades":91,
+           "semesterSGPA":"6.50","SGPAWithBacklogs":"4.33","subjects":[]},
+          {"semester":"3-1","failed":false,"backlogs":0,"semesterCredits":22,"semesterGrades":135,
+           "semesterSGPA":"6.14","SGPAWithBacklogs":"0.00","subjects":[]},
+          {"semester":"3-2","failed":true,"backlogs":1,"semesterCredits":10,"semesterGrades":60,
+           "semesterSGPA":"6.00","subjects":[]}
+        ]
+        """#
+        let semesters = try JSONDecoder().decode([Semester].self, from: Data(json.utf8))
+        #expect(semesters.map(\.displaySGPA) == ["4.33", "6.14", "6.00"])
+    }
+
     @Test func decodesNumericCGPAUsedWhenBacklogsExist() throws {
         let json = #"""
         {
